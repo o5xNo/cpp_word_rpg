@@ -2799,6 +2799,55 @@ void remove_saves(){
 	remove(achieve_name().c_str());
 	remove(setting_name().c_str());
 }
+//封面每一刻都畫得出來:圖片不能少,也沒有用不到的,而且不會用掉遊戲的亂數
+//標題曲的聲音要對上封面:小鑼是換臉,吞是面具飛進嘴裡,咬是閉嘴
+void check_title_song(){
+	int bars=0,swallowed=0;
+	expect(songs[TITLE_SONG].beats*60000/songs[TITLE_SONG].tempo==FACE_TIME,"標題曲的一小節不是一張臉");
+	for(int i=0;i<PARTS_OF_MUSIC;i++){
+		Music_part& p=parts_of_music[i];
+		if(p.song!=TITLE_SONG)continue;
+		const int length=count_bars(p.chords);
+		for(int line=0;line<2;line++){
+			const string score=line==0?p.scene:p.drums;
+			vector<Note> notes=read_score(score);
+			for(int again=0;again<length;again+=count_bars(score))for(size_t k=0;k<notes.size();k++){
+				const string name=notes[k].name;
+				const int t=((int)((bars+again+notes[k].start)*FACE_TIME+0.5)+COVER_TIME-FACE_TIME)%COVER_TIME-FACE_TIME*7; //開始吃以後多久
+				const int late=t-BITE_WAIT-BITE_FLY;
+				if(name=="/")expect(t<=0 && t%FACE_TIME==0,"小鑼沒有對上換臉",t);
+				if(name=="?")expect(t==BITE_SHUT,"咬的聲音沒有對上閉嘴",t);
+				if(name!="%")continue;
+				expect(late>=0 && late%BITE_NEXT==0 && late<BITE_NEXT*7,"吞的聲音沒有對上面具",late);
+				swallowed++;
+			}
+		}
+		bars+=length;
+	}
+	expect(bars*FACE_TIME%COVER_TIME==0 && swallowed==bars*FACE_TIME/COVER_TIME*7,"標題曲和封面不一樣長,或是少吞了幾張臉",swallowed);
+}
+void check_cover(){
+	if(!pictures_ready)return;
+	srand(5);
+	const int first=rand();
+	srand(5);
+	cover_start=now_time;
+	on_cover=true;
+	for(int t=0;t<COVER_TIME;t+=50,now_time+=50)compose();
+	on_cover=false;
+	expect(rand()==first,"封面用掉了遊戲的亂數");
+	int used=0,files=0;
+	for(size_t i=0;i<pictures.size();i++){
+		if(pictures[i].name.compare(0,strlen("封面"),"封面")!=0)continue;
+		expect(pictures[i].w>0,"沒有這張圖片:"+pictures[i].name);
+		used++;
+	}
+	WIN32_FIND_DATAW file;
+	HANDLE folder=FindFirstFileW(L"images/封面/*.png",&file);
+	for(bool more=folder!=INVALID_HANDLE_VALUE;more;more=FindNextFileW(folder,&file))files++;
+	FindClose(folder);
+	expect(used==files,"封面的圖片和畫面用到的不一樣多",files-used);
+}
 //一樣的亂數和一樣的鍵玩兩次,有沒有動畫都要玩出一樣的結果。動畫放完以後大家都在自己的位置上
 void check_animation(){
 	const int GAMES=24;
@@ -2810,6 +2859,7 @@ void check_animation(){
 	check_letter();
 	check_scenery();
 	check_crystals();
+	check_cover();
 	for(int i=0;i<GAMES*2;i++){ //先玩有圖片的,沒讀到的圖片會被記成沒有
 		const int n=i%GAMES;
 		if(i==GAMES)pictures_ready=false;
@@ -2879,6 +2929,7 @@ int main(int argc,char** argv){
 	check_saves();
 	check_songs();
 	check_sounds();
+	check_title_song();
 	check_monkey();
 	remove_saves();
 	RemoveDirectoryA(save_folder);

@@ -80,9 +80,9 @@ wstring to_wide(string text){
 
 //圖檔是放大8倍的,每8點取一點就會變回原本的大小。找不到就是0*0
 void load_picture(Picture& p){
-	const char* folders[10]={"地圖","怪物","王","角色","特效","武器","防具","飾品","道具","擺設"};
+	const char* folders[11]={"地圖","怪物","王","角色","特效","武器","防具","飾品","道具","擺設","封面"};
 	p.w=p.h=0;
-	for(int i=0;i<10 && pictures_ready && p.w==0;i++){
+	for(int i=0;i<11 && pictures_ready && p.w==0;i++){
 		void* image=NULL;
 		UINT w=0,h=0;
 		if(gdip_open(to_wide(string("images/")+folders[i]+"/"+p.name+".png").c_str(),&image)!=0 || image==NULL)continue;
@@ -137,6 +137,8 @@ int drawing_who=-1; //正在畫誰,下面兩個函式會記到who
 int field_size;     //drawings的前幾個是地圖上的東西,會動。其他的是標題和資訊
 bool acting;        //正在看記憶水晶,地圖的地方改成畫舞台,在memory.h
 void draw_moving(); //畫地圖上會動的東西和特效,在effect.h
+bool on_cover;      //正在看封面
+void draw_cover();  //畫會動的封面,在title.h
 struct Big_text{
 	string text;
 	int x,y,size;    //中間的位置和字的大小,用畫布的點算
@@ -300,6 +302,7 @@ void compose(){
 	flying_texts.clear();
 	if(field_size>0)draw_moving();
 	if(acting)enlarge_stage();
+	if(on_cover)draw_cover();
 	for(size_t i=field_size;i<drawings.size();i++)draw_art(drawings[i]);
 }
 #pragma GCC pop_options
@@ -523,7 +526,7 @@ bool key_waiting(){
 //等待的時候動畫會繼續動。平常每隔一小段時間畫一次就好,特效還沒放完就要一直畫
 void next_frame(){
 	const int passed=min((int)(GetTickCount()-shown_at),130);
-	if(passed<(now_time<=busy_until?15:130) || IsIconic(window))return;
+	if(passed<(now_time<=busy_until?15:on_cover?50:130) || IsIconic(window))return;
 	now_time+=passed;
 	show();
 }
@@ -590,7 +593,7 @@ bool open_window(){
 	c.hInstance=GetModuleHandleA(NULL);
 	c.lpszClassName=L"word_rpg";
 	RegisterClassExW(&c);
-	window=CreateWindowExW(0,c.lpszClassName,L"文字勇者",WS_OVERLAPPEDWINDOW,0,0,ART_W,ART_H,NULL,NULL,c.hInstance,NULL);
+	window=CreateWindowExW(0,c.lpszClassName,L"暴食的臉譜",WS_OVERLAPPEDWINDOW,0,0,ART_W,ART_H,NULL,NULL,c.hInstance,NULL);
 	if(window==NULL)return false;
 	typedef HIMC (WINAPI *Imm)(HWND,HIMC);
 	Imm imm=(Imm)GetProcAddress(LoadLibraryA("imm32.dll"),"ImmAssociateContext");

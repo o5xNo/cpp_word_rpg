@@ -18,6 +18,7 @@ vector<short> playing[CHANNELS+1];
 bool sound_ready;
 int music_volume=6,sound_volume=7; //0到10
 int now_playing=-1;                //現在是哪一首歌,-1是沒有
+DWORD music_start;                 //這首歌是什麼時候開始的,封面要跟著標題曲走
 vector<short> music;               //現在這首歌,還沒乘上音量
 
 //要算幾百萬個取樣點,這一段請編譯器最佳化,不然換歌會卡一下
@@ -501,6 +502,7 @@ void play_music(int n,string first=""){
 	if(first!="")send_wave(0,CHANNELS,make_effect(first),sound_volume,false);
 	music=make_song(n);
 	send_wave(0,0,music,music_volume,true);
+	music_start=GetTickCount();
 }
 
 //音樂會直接改正在播放的聲波,不用從頭開始

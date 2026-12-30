@@ -295,31 +295,113 @@ bool choose_new_game(){
 }
 
 //======== 標題和選單 ========
-//標題的背景:夜晚的草地上,八種職業面對著王
-void draw_title_back(){
-	for(int i=0;i<29*50;i++){
-		int y=i/50,x=i%50;
-		add_picture(find_picture(y<24?"地板_森林":"地板_城堡"),x*16,y*16).flip=(y*7+x*3)%4;
+//封面:國王輪流換上七張臉譜,最後張開大嘴把面具全部吃掉,再從黑暗裡重新開始
+//圖片都在images/封面,一點畫成2點。這裡的位置都用圖的點算,整個畫面是400*232
+//時間都要對上標題曲(music.h):一張臉剛好一小節,面具進嘴裡和咬下去都在拍子上
+const int FACE_TIME=1500,EAT_TIME=4500,COVER_TIME=FACE_TIME*7+EAT_TIME; //一張臉多久、吃多久、全部多久
+const int BITE_WAIT=730,BITE_NEXT=250,BITE_FLY=520,BITE_SHUT=3000;      //什麼時候開始吸、隔多久吸下一個、飛多久、什麼時候閉嘴
+const int MOUTH_X=290,MOUTH_Y=122;
+const unsigned orb_light[7]={0xd89038,0x38a0ff,0xff4420,0xffd828,0xfff4c8,0xb040f0,0xa8c0d0}; //土水火雷光暗無
+const int mask_spot[7][2]={{172,17},{208,9},{168,67},{206,61},{347,11},{362,49},{347,85}};    //牆上的面具
+int cover_start; //從什麼時候開始放
+
+void draw_part(string name,double x,double y,int alpha=100,int gone=0,unsigned color=0,int mix=0){
+	Art a=make_art(find_picture("封面"+name),(int)floor(x+0.5)*2,(int)floor(y+0.5)*2,0,0,color,alpha);
+	a.zoom=2;
+	a.gone=gone;
+	a.mix=mix;
+	draw_art(a);
+}
+
+//一圈柔柔的光
+void draw_glow(double x,double y,unsigned color,double alpha){
+	draw_part("光暈",x-36,y-36,(int)alpha,0,color,100);
+}
+
+//一道光從標題的字上面掃過去,at是掃到第幾條斜線
+void draw_shine(int x,int y,int at){
+	const Picture& p=pictures[find_picture("封面標題")];
+	for(int i=0;i<p.w*p.h;i++){
+		const int far_away=abs(i%p.w+i/p.w/2-at);
+		if(far_away>5 || (p.dots[i]>>16&255)<0x90)continue; //只有金色的地方會亮
+		for(int n=0;n<4;n++){
+			unsigned& to=art[((y+i/p.w)*2+n/2)*ART_W+(x+i%p.w)*2+n%2];
+			to=mix_color(to,0xffffff,75-far_away*13);
+		}
 	}
-	add_fill(0,0,ART_W,ART_H,0x0c0c24,62);
-	for(int x=0;x<50;x++){
-		if((x*7+3)%5<3)add_picture(find_picture("樹"),x*16,0);
-		if((x*5+1)%7<4)add_picture(find_picture("樹"),x*16+5,14);
+}
+
+void draw_cover(){
+	const int time=!sound_ready?now_time-cover_start:now_playing==TITLE_SONG?GetTickCount()-music_start:0; //跟著標題曲走,歌還沒開始就停在最前面
+	const int t=(time+COVER_TIME-FACE_TIME)%COVER_TIME;           //歌的第一小節是黑的,只看得到眼睛
+	const int begin=now_time-t,eat=begin+FACE_TIME*7;             //這一輪的開始、開始吃的時間
+	const int face=min(t/FACE_TIME,7);                            //第幾張臉,7是大嘴
+	const int change=begin+face*FACE_TIME;                        //換成這張臉的時間
+	const int here=now_time-change;
+	const double turned=progress(change,350);
+	const int mouth=(int)(progress(eat+400,300)*3)-(int)(progress(eat+BITE_SHUT,150)*3); //嘴巴張多大,0到3
+	const double dark=time<FACE_TIME?1:face==7?progress(eat+3250,250):face==0?1-progress(begin,900):0;
+	const unsigned light=face<7?orb_light[face]:0xff4420;
+	const double x=mouth>0?now_time/60%2:0,y=sin(t*PI*8/COVER_TIME)>0; //發抖和呼吸
+	draw_part("背景",100,0);
+	for(int i=0;i<7;i++){ //戴在臉上的那一張不在牆上
+		const int gone=(int)(i==face?turned*100:i==face-1?100-turned*100:0);
+		if(gone<100 && now_time<eat+BITE_WAIT+i*BITE_NEXT)draw_part("掛著"+number(i+1),mask_spot[i][0]+(mouth>0?(now_time/60+i)%2:0),mask_spot[i][1],100,gone);
 	}
-	for(int j=0;j<JOBS;j++){
-		Art& a=add_picture(find_picture(jobs[j].name),30+j%2*44+(j/2)%2*20,160+j/2*52);
-		a.zoom=2;
-		a.move=1;
+	draw_part("國王",169+x,6+y);
+	if(face>1 && turned<1)draw_part("臉"+number(face),260+x,29+y);
+	const int show_up=100-(int)(turned*100),flash=(int)(75-75*progress(change,700));
+	if(face==7)draw_part("嘴"+number(mouth+1),260+x,29+y,100,show_up,light,flash);
+	else if(face>0)draw_part("臉"+number(face+1),260+x,29+y,100,show_up,light,flash);
+	if(face<7){ //眼睛先看向下一顆寶珠
+		const int look=min(face+(here>1150),6);
+		if(here>1000 && here<1110)draw_part("閉眼"+number(face+1),268,77+y);
+		else draw_part("眼"+number(look<3?1:look==3?2:3),269,79+y);
+		draw_part("下光",170,y,(int)(26+34*(1-progress(change,700))+4*sin(now_time*0.007)),0,light,100);
 	}
-	const char* bosses[6]={"古樹王","九頭蛇","巨龍","雷神鳥","審判天使","吸血鬼王"};
-	for(int i=0;i<6;i++){
-		Art& a=add_picture(find_picture(bosses[i]),620+i%2*76+(i/2)%2*16,160+i/2*66);
-		a.zoom=2;
-		a.move=1;
+	else if(mouth>0){
+		draw_part("下光嘴",170+x,y,mouth*11+(int)(5*sin(now_time*0.02)),0,light,100);
+		draw_glow(MOUTH_X,MOUTH_Y,0xff2010,mouth*12);
 	}
-	Art& a=add_picture(find_picture("終焉魔王"),500,190);
-	a.zoom=4;
-	a.move=1;
+	draw_part("桌子",135,197);
+	for(int i=0;i<7;i++){
+		const int orb_x=176+i*32,taken=eat+BITE_WAIT+i*BITE_NEXT;
+		const double up=4*(i==face?turned:i==face-1?1-turned:0);
+		if(now_time<taken)draw_glow(orb_x,194-up,orb_light[i],12+up*11);
+		draw_part("盤子",orb_x-14,202);
+		draw_part(now_time<taken?"寶珠"+number(i+1):"空珠",orb_x-10,184-up);
+		for(int k=0;k<12;k++){ //寶珠的光被吸進嘴裡
+			const double part=progress(taken+k*25,BITE_FLY);
+			if(part<=0 || part>=1)continue;
+			const double to=part*part;
+			draw_art(make_art(-1,(int)(orb_x+k%3*3-3+(MOUTH_X-orb_x)*to)*2,(int)(190+(MOUTH_Y-190)*to-(14+k%4*4)*sin(PI*part))*2,k%3?4:2,k%3?4:2,orb_light[i],95));
+		}
+	}
+	if(face>0 && here<500)for(int k=0;k<16;k++){ //換臉的時候噴出來的光點
+		const double way=k*PI/8+face,far_away=30+(k%3+2)*14*here/500.0;
+		draw_art(make_art(-1,(int)(290+far_away*cos(way))*2,(int)(82+far_away*1.2*sin(way))*2,k%2?4:2,k%2?4:2,light,100-here/5));
+	}
+	for(int i=0;i<7;i++){ //面具飛進嘴裡
+		const double part=progress(eat+BITE_WAIT+i*BITE_NEXT,BITE_FLY),to=part*part;
+		if(part<=0 || part>=1)continue;
+		Art a=make_art(find_picture("封面面具"+number(i+1)),0,0);
+		a.zoom=2-1.4*to;
+		a.turn=(i%2?3:-3)*to;
+		a.x=(int)((mask_spot[i][0]+13+(MOUTH_X-mask_spot[i][0]-13)*to)*2-13*a.zoom);
+		a.y=(int)((mask_spot[i][1]+25+(MOUTH_Y-mask_spot[i][1]-25)*to-22*sin(PI*part))*2-17*a.zoom);
+		draw_art(a);
+	}
+	for(int i=0;i<14;i++)draw_art(make_art(-1,(150+i*53%240)*2,(int)fmod(i*71+232.0*(1+i%2)*(COVER_TIME-t)/COVER_TIME,232)*2,2,2,0xffe0b0,20+i%3*15)); //飄在空中的灰塵
+	draw_art(make_art(-1,200,0,ART_W-200,ART_H,0x030308,(int)(dark*100)));
+	if(dark>0 && (t<COVER_TIME-550 || t>COVER_TIME-430)){ //黑暗裡只剩下眼睛
+		draw_glow(276,81+y,0x59b4f0,dark*22);
+		draw_glow(304,81+y,0x59b4f0,dark*22);
+		draw_part("眼2",269,79+y,(int)(dark*100));
+	}
+	draw_part("左幕",0,0);
+	draw_part("右幕",384,0);
+	draw_part("標題",8,6);
+	draw_shine(8,6,t%4700/4);
 }
 
 //登入畫面,回傳true是開始遊戲,false是離開
@@ -327,21 +409,23 @@ bool title_screen(){
 	int cursor=0;
 	const char* names[6]={"開始新遊戲","讀檔","操作說明","成就預覽","設定","離開"};
 	vector<string> lines(names,names+6);
+	cover_start=now_time;
 	while(true){
 		clear_screen();
-		if(pictures_ready)draw_title_back();
-		Big_text title={"文字勇者",ART_W/2-40,100,52,14};
-		Big_text small_title={"終焉王與七顆寶珠",ART_W/2-40,148,18,15};
-		big_texts.push_back(title);
-		big_texts.push_back(small_title);
-		panel(13,34,8,24,0x10132a);
-		draw_list(lines,cursor,14,37,6,18);
-		put_text(22,36,"成就 "+number(count(achieved,achieved+ACHIEVEMENTS,true))+"/"+number(ACHIEVEMENTS),7);
-		if(!pictures_ready)put_text(26,24,"找不到images資料夾,地圖會用文字顯示",12);
+		if(!has_picture("封面標題")){
+			Big_text title={"暴食的臉譜",160,150,48,14};
+			big_texts.push_back(title);
+		}
+		if(!pictures_ready)put_text(26,28,"找不到images資料夾,地圖會用文字顯示",12);
+		add_fill(56,296,160,112,0x0a0208,60);
+		draw_list(lines,cursor,19,8,6,18);
+		put_text(26,9,"成就 "+number(count(achieved,achieved+ACHIEVEMENTS,true))+"/"+number(ACHIEVEMENTS),7);
 		put_keys("上下鍵選擇,按J或Enter確定");
+		on_cover=has_picture("封面標題");
 		show();
 		play_music(TITLE_SONG);
 		int key=read_key();
+		on_cover=false;
 		if(move_cursor(key,cursor,6,true) || !is_ok(key))continue;
 		play_sound("確定");
 		if(cursor==0 && choose_new_game())return true;
