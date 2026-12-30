@@ -451,6 +451,7 @@ void set_scenery(){
 		const Scenery& s=sceneries[i];
 		if(strcmp(s.map,maps[cur_map].name)!=0)continue;
 		if(s.tile==ON_TOP)continue; //跟著前一列的那一個畫
+		if(strcmp(s.picture,"倒下的血肉王庭")==0 && (!beaten[boss_at(cur_map)] || world_saved()))continue; //打倒以後留在原地,到結局才變成灰
 		props.push_back(i);
 		spots[i].y=-1;
 		if(!is_alone(s))continue;

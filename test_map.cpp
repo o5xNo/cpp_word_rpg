@@ -1887,6 +1887,15 @@ void check_scenery(){
 	expect(chairs>100 && chairs<200,"一百多張椅子",chairs);
 	for(int k=1;k<=12;k++)expect(count_props("黑暗長廊","國王的畫像"+number(k))==1,"十二張國王的畫像",k);
 	expect(count_props("黑暗長廊","空的畫框")==1,"第十三張是空的");
+	for(int step=0;step<3;step++){ //血肉王庭打倒以後留在宴會廳,到結局才變成灰
+		new_game(1,0);
+		beaten[find_type("血肉王庭")]=step>0;
+		beaten[ENDING]=step>1;
+		enter_map(find_map("宴會廳"),-1,0);
+		int cells=0;
+		for(size_t k=0;k<props.size();k++)for(int c=0;c<rows*cols && string(sceneries[props[k]].picture)=="倒下的血肉王庭";c++)cells+=has_prop(props[k],c/cols,c%cols);
+		expect(cells==(step==1?9:0),"倒下的血肉王庭什麼時候看得到",step);
+	}
 }
 
 //說的話要跟著發生的事改:魔王醒了、王倒下、結局以後,還沒拜託就做到的委託,還有安靜下來的地方

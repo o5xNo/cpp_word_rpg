@@ -27,6 +27,11 @@ int put_text(int y,int x,string text,int color,int width=SCREEN_COLS,int rows=1)
 		int word=wide; //連在一起的數字不拆成兩行
 		bool starts=i==0 || text[i-1]==' ' || (unsigned char)text[i-1]>127;
 		while(size==1 && starts && word<width && i+word<text.size() && text[i+word]>' ')word++;
+		static const string marks=",!?:)。、」』"; //標點跟前一個字留在同一行
+		for(size_t p=i+size;size>1 && p<text.size();p+=char_size(text[p])){
+			if(marks.find(text.substr(p,char_size(text[p])))==string::npos)break;
+			word+=min((int)char_size(text[p]),2);
+		}
 		if(x+wide>right || (x+word>right && x>left)){
 			y++;
 			x=left;

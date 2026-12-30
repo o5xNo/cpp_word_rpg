@@ -297,7 +297,7 @@ void new_quest(){
 void talk_elder(){
 	int r=maps[cur_map].region;
 	Region& a=regions[r];
-	const string hint=at_peace(r)?"謝謝你!這一區終於安靜下來了,大家晚上都睡得著。只是還有一些小怪物在亂跑。":a.hint;
+	const string hint=at_peace(r)?"謝謝你!這一區終於安靜下來了,大家晚上都睡得著。只是剩下的魔力還在散,外面的小怪物反而變兇了,路上小心。":a.hint;
 	play_sound("說話");
 	if(!elder_met[r]){
 		elder_met[r]=true;

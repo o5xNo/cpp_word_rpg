@@ -491,6 +491,7 @@ void beat_boss(int k){
 		if(r==REGIONS-1){
 			message+=in_color("最後一扇門打開了,終焉王就在裡面! ",13);
 			next_scene=t.name;
+			set_scenery(); //倒下以後還留在地上
 		}
 		else if(count_bosses(r,BIG)==count_bosses(r,BIG,true))message+=in_color("四隻大王都倒下了,終極王的門打開了! ",13);
 		return;
