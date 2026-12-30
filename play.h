@@ -34,6 +34,7 @@ bool after_turn(){
 		next_scene="";
 		drew_map();
 		hold_effect(400);
+		if(strcmp(maps[cur_map].name,"宴會廳")==0)set_scenery(); //倒下的血肉王庭,動畫演完才躺在地上
 		while(names>>name)show_scene(name);
 	}
 	if(won){
